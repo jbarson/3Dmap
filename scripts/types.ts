@@ -56,6 +56,7 @@ export type MapState = {
   animate: () => void;
   render: () => void;
   requestRender: () => void;
+  setDiscoveryYear: (year: number) => void;
   toggleLinks: (type: JumpType) => void;
   init: () => void;
   cleanup: () => void;

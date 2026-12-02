@@ -161,38 +161,18 @@ function setupMenuToggle(): void {
   }
 }
 
-function setupDateSlider(
-  mapState: MapState,
-  jumpList: Jump[],
-): { dateSlider: HTMLInputElement | null; dateBox: HTMLElement | null } {
+function setupDateSlider(mapState: MapState): HTMLInputElement | null {
   const dateSlider = document.getElementById("dateSlider") as HTMLInputElement | null;
   const dateBox = document.getElementById("dateBox");
   if (dateSlider) {
-    let rAFId: number | null = null;
-    let pendingDateVal = Number(dateSlider.value);
-
-    dateSlider.addEventListener("input", function () {
-      const dateValStr = dateSlider.value;
-      const dateVal = Number(dateValStr);
-      if (dateBox) dateBox.textContent = String(dateVal);
-
-      pendingDateVal = dateVal;
-      if (rAFId === null) {
-        rAFId = requestAnimationFrame(() => {
-          for (let n = 0; n < jumpList.length; n++) {
-            const link = mapState.links[n];
-            if (!link) continue;
-            // Treat links from the selected year as discovered; hide only strictly later years
-            const mat = link.material as import("three").LineBasicMaterial;
-            mat.opacity = jumpList[n].year > pendingDateVal ? 0 : 1;
-          }
-          mapState.requestRender();
-          rAFId = null;
-        });
-      }
-    });
+    const updateYear = (): void => {
+      if (dateBox) dateBox.textContent = dateSlider.value;
+      mapState.setDiscoveryYear(Number(dateSlider.value));
+    };
+    dateSlider.addEventListener("input", updateYear);
+    updateYear();
   }
-  return { dateSlider, dateBox };
+  return dateSlider;
 }
 
 function setupLinkCheckboxes(
@@ -360,7 +340,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const mapState: MapState = new MapStateImpl(systemsArr, jumpList);
 
   setupMenuToggle();
-  const { dateSlider } = setupDateSlider(mapState, jumpList);
+  const dateSlider = setupDateSlider(mapState);
 
   let currentFocus = "";
   let linkCheckboxes: (HTMLInputElement | null)[] = [];
