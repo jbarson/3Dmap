@@ -80,6 +80,9 @@ export class MapStateImpl implements MapState {
   private readonly projScreenMatrix = new THREE.Matrix4();
 
   private bgPoints: THREE.Points | null = null;
+  private readonly renderedJumps: Array<{ line: THREE.Line; jump: Jump }> = [];
+  private readonly hiddenLinkTypes = new Set<JumpType>();
+  private discoveryYear = Infinity;
   private typeMaterials = new Map<JumpType, THREE.LineBasicMaterial>();
 
   private lastCamPos = new THREE.Vector3();
@@ -94,8 +97,11 @@ export class MapStateImpl implements MapState {
     this.debouncedResize = debounce(this.onWindowResize, RESIZE_DEBOUNCE_DELAY);
   }
 
-  private toggleLinksVisibility(list: THREE.Line[]) {
-    for (const line of list) line.visible = !line.visible;
+  private updateLinkVisibility(): void {
+    for (const { line, jump } of this.renderedJumps) {
+      line.visible = jump.year <= this.discoveryYear && !this.hiddenLinkTypes.has(jump.type);
+    }
+    this.requestRender();
   }
 
   private addEventListener(element: EventTarget, event: string, handler: EventListener) {
@@ -142,19 +148,18 @@ export class MapStateImpl implements MapState {
     this.renderer.dispose();
   };
 
-  toggleLinks = (type: JumpType) => {
-    const typeToList: Record<JumpType, THREE.Line[]> = {
-      A: this.alphaLinks,
-      B: this.betaLinks,
-      G: this.gammaLinks,
-      D: this.deltaLinks,
-      E: this.epsiLinks,
-    };
-    const list = typeToList[type];
-    if (list) {
-      this.toggleLinksVisibility(list);
-      this.requestRender();
+  toggleLinks = (type: JumpType): void => {
+    if (this.hiddenLinkTypes.has(type)) {
+      this.hiddenLinkTypes.delete(type);
+    } else {
+      this.hiddenLinkTypes.add(type);
     }
+    this.updateLinkVisibility();
+  };
+
+  setDiscoveryYear = (year: number): void => {
+    this.discoveryYear = year;
+    this.updateLinkVisibility();
   };
 
   init = () => {
@@ -282,7 +287,9 @@ export class MapStateImpl implements MapState {
       typeToList[jump.type].push(line);
       this.scene.add(line);
       this.links.push(line);
+      this.renderedJumps.push({ line, jump });
     }
+    this.updateLinkVisibility();
   }
 
   private setupControls() {

@@ -275,6 +275,7 @@ describe("MapStateImpl link toggling", () => {
     { bridge: [2, 3], type: "B", year: 2100 },
     { bridge: [1, 3], type: "G", year: 2100 },
     { bridge: [3, 1], type: "D", year: 2100 },
+    { bridge: [3, 2], type: "D", year: 2105 },
     { bridge: [2, 1], type: "E", year: 2100 },
   ];
 
@@ -343,6 +344,22 @@ describe("MapStateImpl link toggling", () => {
     expect(mapState.deltaLinks[0].visible).toBe(true);
     mapState.toggleLinks("D");
     expect(mapState.deltaLinks[0].visible).toBe(false);
+  });
+
+  it("combines the inclusive discovery year with link type visibility", () => {
+    mapState.setDiscoveryYear(2100);
+    expect(mapState.deltaLinks.map((line) => line.visible)).toEqual([true, false]);
+
+    mapState.toggleLinks("D");
+    mapState.setDiscoveryYear(2105);
+    expect(mapState.deltaLinks.map((line) => line.visible)).toEqual([false, false]);
+
+    mapState.setDiscoveryYear(2100);
+    mapState.toggleLinks("D");
+    expect(mapState.deltaLinks.map((line) => line.visible)).toEqual([true, false]);
+
+    mapState.setDiscoveryYear(2105);
+    expect(mapState.deltaLinks.map((line) => line.visible)).toEqual([true, true]);
   });
 
   it("toggles epsi links visibility", () => {
