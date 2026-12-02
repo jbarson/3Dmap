@@ -427,7 +427,7 @@ interface Planet {
 }
 
 // --- Planet Data & Switching ---
-const planets: Planet[] = [
+const planets: [Planet, ...Planet[]] = [
   {
     name: "Altiplano",
     sysName: "Delta Pavonis",
@@ -634,9 +634,8 @@ const fallbackTexture = (() => {
 
 let currentPlanetName = "";
 
-function switchPlanet(name: string, updateUrl = true) {
-  const p = planets.find((x) => x.name === name);
-  if (!p) return;
+function switchPlanet(p: Planet, updateUrl = true): Promise<void> {
+  const { name } = p;
 
   currentPlanetName = name;
 
@@ -757,7 +756,7 @@ function switchPlanet(name: string, updateUrl = true) {
     hud.innerHTML = `<div class="loading-hud">Loading planet data...</div>`;
   }
 
-  Promise.all([
+  return Promise.all([
     loadTexture(p.base, "_dilated"),
     loadTexture(p.base, "_specular"),
     loadTexture(p.base, "_bump"),
@@ -867,7 +866,7 @@ const loadTexture = (base: string, suffix: string): Promise<THREE.Texture> => {
 /**
  * Prefetches all planet textures in the background to avoid delay when switching.
  */
-function prefetchPlanets() {
+function prefetchPlanets(): void {
   // Use requestIdleCallback if available to avoid contention
   const startPrefetch = () => {
     planets.forEach((p) => {
@@ -890,48 +889,27 @@ const selector = document.getElementById("planet-selector");
 if (selector) {
   planets.forEach((p) => {
     const link = document.createElement("a");
-    link.className = "planet-link" + (p.name === "Altiplano" ? " active" : "");
+    link.className = "planet-link";
     link.dataset.name = p.name;
     link.href = "?planet=" + encodeURIComponent(p.name);
     link.textContent = p.displayName || p.name;
     link.onclick = (e) => {
       e.preventDefault();
-      switchPlanet(p.name);
+      void switchPlanet(p);
     };
     selector.appendChild(link);
   });
 }
 
-// Initial planet from URL
-const urlParams = new URLSearchParams(window.location.search);
-const initialPlanet = urlParams.get("planet") || "Altiplano";
-switchPlanet(initialPlanet, false);
-
-// Wait for initial load before starting background prefetch
-// To be even safer, we could call prefetchPlanets inside switchPlanet's then block
-// but only once.
-let prefetched = false;
-function triggerPrefetchOnce() {
-  if (prefetched) return;
-  prefetched = true;
-  prefetchPlanets();
+function planetFromUrl(): Planet {
+  const name = new URLSearchParams(window.location.search).get("planet");
+  return planets.find((planet) => planet.name === name) ?? planets[0];
 }
 
-// Update the switchPlanet call to trigger prefetch
-const originalInitialPlanet = initialPlanet;
-Promise.all([
-  loadTexture(planets.find((p) => p.name === originalInitialPlanet)!.base, "_dilated"),
-  loadTexture(planets.find((p) => p.name === originalInitialPlanet)!.base, "_specular"),
-  loadTexture(planets.find((p) => p.name === originalInitialPlanet)!.base, "_bump"),
-  loadTexture(planets.find((p) => p.name === originalInitialPlanet)!.base, "_night"),
-]).then(() => {
-  triggerPrefetchOnce();
-});
+void switchPlanet(planetFromUrl(), false).then(prefetchPlanets);
 
 window.addEventListener("popstate", () => {
-  const urlParams = new URLSearchParams(window.location.search);
-  const p = urlParams.get("planet") || "Altiplano";
-  switchPlanet(p, false);
+  void switchPlanet(planetFromUrl(), false);
 });
 
 function animate(time: number) {
